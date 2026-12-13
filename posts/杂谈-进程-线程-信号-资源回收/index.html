@@ -37,13 +37,13 @@
 <meta property="og:site_name" content="小黑猫的博客" />
 <meta property="og:type" content="article" />
 <meta property="article:published_time" content="2026-12-13T11:18:00+08:00" />
-<meta property="article:modified_time" content="2026-12-13T11:18:00+08:00" />
+<meta property="article:modified_time" content="2026-12-13T12:17:15+08:00" />
 <meta name="twitter:card" content="summary" />
 <meta name="twitter:title" content="杂谈：进程、线程、信号与资源回收" />
 <meta name="twitter:site" content="@twitter_username" />
 <meta name="twitter:creator" content="@小黑猫" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"小黑猫","url":"https://github.com/lcatmiao/"},"dateModified":"2026-12-13T11:18:00+08:00","datePublished":"2026-12-13T11:18:00+08:00","description":"进程 进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。 僵尸进程 进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。 孤儿进程 父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。 进程收到kill信号的处理过程 调用 kill() 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。 T是否真的从睡眠中醒来，取决于它当时的状态： 正在运行 TASK_RUNNING：不涉及唤醒。 可中断睡眠 TASK_INTERRUPTIBLE：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。 不可中断睡眠 TASK_UNINTERRUPTIBLE：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。 之后，T在从内核返回用户态的路径上检查 TIF_SIGPENDING 并处理信号。 信号 SIGKILL 不能被忽略或捕获，T进一步走组退出路径，调用 zap_other_threads() 给线程组内其他线程打上 SIGKILL + SIGNAL_GROUP_EXIT 并通知它们，其它线程在各自调度点跟着退出。 SIGHUP：进程被连带杀死？ 为什么有时候后代进程看上去会被连带杀死？ qterminal -&gt;…","headline":"杂谈：进程、线程、信号与资源回收","mainEntityOfPage":{"@type":"WebPage","@id":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"},"url":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"}</script>
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"小黑猫","url":"https://github.com/lcatmiao/"},"dateModified":"2026-12-13T12:17:15+08:00","datePublished":"2026-12-13T11:18:00+08:00","description":"进程 进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。 僵尸进程 进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。 孤儿进程 父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。 进程收到kill信号的处理过程 调用 kill() 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。 T是否真的从睡眠中醒来，取决于它当时的状态： 正在运行 TASK_RUNNING：不涉及唤醒。 可中断睡眠 TASK_INTERRUPTIBLE：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。 不可中断睡眠 TASK_UNINTERRUPTIBLE：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。 之后，T在从内核返回用户态的路径上检查 TIF_SIGPENDING 并处理信号。 信号 SIGKILL 不能被忽略或捕获，T进一步走组退出路径，调用 zap_other_threads() 给线程组内其他线程打上 SIGKILL + SIGNAL_GROUP_EXIT 并通知它们，其它线程在各自调度点跟着退出。 SIGHUP：进程被连带杀死？ 为什么有时候后代进程看上去会被连带杀死？ qterminal -&gt;…","headline":"杂谈：进程、线程、信号与资源回收","mainEntityOfPage":{"@type":"WebPage","@id":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"},"url":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"}</script>
 <!-- End Jekyll SEO tag -->
 
 
@@ -690,6 +690,29 @@
 
       <!-- lastmod date -->
       
+        <span>
+          更新于
+          <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1797135435"
+  data-df="YYYY/MM/DD"
+  
+    data-bs-toggle="tooltip" data-bs-placement="bottom"
+  
+>
+  2026/12/13
+</time>
+
+        </span>
+      
 
       
 
@@ -801,9 +824,11 @@
 
 <p><u>为什么有时候后代进程看上去会被连带杀死？</u></p>
 
-<p><code class="language-plaintext highlighter-rouge">qterminal -&gt; zsh(10008) -&gt; bash(10275) -&gt; sleep(10902)</code>。<code class="language-plaintext highlighter-rouge">kill -9 10008</code> 后，在zsh的退出路径上会做判断：如果它是会话leader且有控制终端，就向该控制终端的前台进程组发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。正常关闭qterminal时，pty关闭也可能让相关进程收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。后台 <code class="language-plaintext highlighter-rouge">bash, sleep</code> 若没有 <code class="language-plaintext highlighter-rouge">nohup/setsid</code>，在收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 后就默认终止。
-常见信号处置方式有三种：<code class="language-plaintext highlighter-rouge">SIG_DFL</code>、<code class="language-plaintext highlighter-rouge">SIG_IGN</code>、<code class="language-plaintext highlighter-rouge">handler</code>。<code class="language-plaintext highlighter-rouge">SIGHUP</code> 的默认动作是终止。<code class="language-plaintext highlighter-rouge">nohup</code> 是把 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 的处置方式改成 <code class="language-plaintext highlighter-rouge">SIG_IGN</code>。
-另外，与shell、terminal无关的普通进程正常退出或被信号杀死时，一般不会自动给子进程发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>；只有会话leader+控制终端、pty关闭等特定条件才会触发信号的发送。</p>
+<p><code class="language-plaintext highlighter-rouge">qterminal -&gt; zsh(10008) -&gt; bash(10275) -&gt; sleep(10902)</code>。<code class="language-plaintext highlighter-rouge">kill -9 10008</code> 后，在zsh的退出路径上会做判断：如果它是会话leader且有控制终端，就向该控制终端的前台进程组发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。正常关闭qterminal时，pty关闭也可能让相关进程收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。后台 <code class="language-plaintext highlighter-rouge">bash, sleep</code> 若没有 <code class="language-plaintext highlighter-rouge">nohup/setsid</code>，在收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 后就默认终止。</p>
+
+<p>常见信号处置方式有三种：<code class="language-plaintext highlighter-rouge">SIG_DFL</code>、<code class="language-plaintext highlighter-rouge">SIG_IGN</code>、<code class="language-plaintext highlighter-rouge">handler</code>。<code class="language-plaintext highlighter-rouge">SIGHUP</code> 的默认动作是终止。<code class="language-plaintext highlighter-rouge">nohup</code> 是把 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 的处置方式改成 <code class="language-plaintext highlighter-rouge">SIG_IGN</code>。</p>
+
+<p>另外，与shell、terminal无关的普通进程正常退出或被信号杀死时，一般不会自动给子进程发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>；只有会话leader+控制终端、pty关闭等特定条件才会触发信号的发送。</p>
 
 <p><code class="language-plaintext highlighter-rouge">kill -9</code> 本身并不连带杀后代进程，也不是因为父进程的死直接导致了后代进程的死，而是因为 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 信号在起作用。</p>
 
@@ -1061,6 +1086,13 @@
         
         
         <li class="text-truncate lh-lg">
+          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/">杂谈：进程、线程、信号与资源回收</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
           <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/">死机定位：内存不足死在vmalloc</a>
         </li>
       
@@ -1076,13 +1108,6 @@
         
         <li class="text-truncate lh-lg">
           <a href="/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/">虚拟地址空间布局</a>
-        </li>
-      
-        
-        
-        
-        <li class="text-truncate lh-lg">
-          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/">杂谈：进程、线程、信号与资源回收</a>
         </li>
       
         
