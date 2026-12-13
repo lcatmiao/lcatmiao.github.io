@@ -4,7 +4,7 @@
   <id>http://0.0.0.0:4000/</id>
   <title>小黑猫的博客</title>
   <subtitle>这里是小黑猫的博客，以技术文章为主，也会夹杂其它各类文章。</subtitle>
-  <updated>2026-10-23T10:21:41+08:00</updated>
+  <updated>2026-12-13T11:43:55+08:00</updated>
   <author>
     <name>小黑猫</name>
     <uri>http://0.0.0.0:4000/</uri>
@@ -20,11 +20,37 @@
 
   
   <entry>
+    <title>杂谈：进程、线程、信号与资源回收</title>
+    <link href="http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" rel="alternate" type="text/html" title="杂谈：进程、线程、信号与资源回收" />
+    <published>2026-12-13T11:18:00+08:00</published>
+  
+    <updated>2026-12-13T11:18:00+08:00</updated>
+  
+    <id>http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/</id>
+    <content type="text/html" src="http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" />
+    <author>
+      <name>lcatmiao</name>
+    </author>
+
+  
+    
+    <category term="Tech" />
+    
+    <category term="AdvancedProgramming" />
+    
+  
+
+  <summary>进程  进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。  僵尸进程  进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&amp;gt; 2 -&amp;gt; 3 -&amp;gt; 4 -&amp;gt; 5 -&amp;gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。  孤儿进程  父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3...</summary>
+
+  </entry>
+
+  
+  <entry>
     <title>虚拟地址空间布局</title>
     <link href="http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/" rel="alternate" type="text/html" title="虚拟地址空间布局" />
     <published>2026-10-09T20:35:00+08:00</published>
   
-    <updated>2026-10-09T20:51:39+08:00</updated>
+    <updated>2026-12-13T11:43:08+08:00</updated>
   
     <id>http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/</id>
     <content type="text/html" src="http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/" />
@@ -119,32 +145,6 @@
   
 
   <summary>本文以 OS: Debian, Shell: bash 为环境写成，其它环境如 OS: RedHat; Shell: sh, zsh 可能与本文结论有所出入。  bash启动配置加载分析  在研究bash启动配置文件加载流程前，需要先搞明白 Interactive Shell、Login Shell 的概念。  Interactive Shell  定义  man 说明如下：  bash [options] [command_string | file]   An interactive shell is one started without non-option arguments (unless -s is  specified) and without the -c option, whose standard input and error are both connect...</summary>
-
-  </entry>
-
-  
-  <entry>
-    <title>你真的搞懂优先级和结合性了吗？</title>
-    <link href="http://0.0.0.0:4000/posts/%E8%BF%90%E7%AE%97%E7%AC%A6%E4%BC%98%E5%85%88%E7%BA%A7%E5%92%8C%E7%BB%93%E5%90%88%E6%80%A7/" rel="alternate" type="text/html" title="你真的搞懂优先级和结合性了吗？" />
-    <published>2025-11-12T16:44:00+08:00</published>
-  
-    <updated>2025-11-12T16:44:00+08:00</updated>
-  
-    <id>http://0.0.0.0:4000/posts/%E8%BF%90%E7%AE%97%E7%AC%A6%E4%BC%98%E5%85%88%E7%BA%A7%E5%92%8C%E7%BB%93%E5%90%88%E6%80%A7/</id>
-    <content type="text/html" src="http://0.0.0.0:4000/posts/%E8%BF%90%E7%AE%97%E7%AC%A6%E4%BC%98%E5%85%88%E7%BA%A7%E5%92%8C%E7%BB%93%E5%90%88%E6%80%A7/" />
-    <author>
-      <name>lcatmiao</name>
-    </author>
-
-  
-    
-    <category term="Tech" />
-    
-    <category term="C" />
-    
-  
-
-  <summary>颠覆认知  我们依据运算符的优先级和结合性来判断一个表达式的运算过程，但我们对于优先级和结合性的理解其实存在着广泛误解。  绝大多数教程都是告诉你：     优先级高的运算符先执行。   当出现多个优先级相同的运算符时，依据结合性判断运算符的执行顺序。   其实按照上面的说法，将有诸多无法解释的现象，比如：  int main(void) {     printf("%c", 'a') + 1 + 1 + (printf("%c", 'b') + printf("%c", 'c'));     return 0; }   括号的优先级最高，所以上面的代码应该先打印 b 或者 c，另外，你也无法回答是 b 先被打印还是 c 先被打印。现在揭晓“答案”，上述代码经过 gcc.exe (x86_64-posix-seh-rev0, Built by MinGW-Builds project...</summary>
 
   </entry>
 

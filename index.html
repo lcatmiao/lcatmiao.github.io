@@ -648,6 +648,62 @@
     </article>
   
     <article class="card-wrapper card">
+      <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" class="post-preview row g-0 flex-md-row-reverse">
+        
+
+        
+
+        <div class="col-md-12">
+          <div class="card-body d-flex flex-column">
+            <h1 class="card-title my-2 mt-md-0">杂谈：进程、线程、信号与资源回收</h1>
+
+            <div class="card-text content mt-0 mb-3">
+              <p>进程  进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。  僵尸进程  进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -...</p>
+            </div>
+
+            <div class="post-meta flex-grow-1 d-flex align-items-end">
+              <div class="me-auto">
+                <!-- posted date -->
+                <i class="far fa-calendar fa-fw me-1"></i>
+                <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1797131880"
+  data-df="YYYY/MM/DD"
+  
+>
+  2026/12/13
+</time>
+
+
+                <!-- categories -->
+                
+                  <i class="far fa-folder-open fa-fw me-1"></i>
+                  <span class="categories">
+                    
+                      Tech,
+                      AdvancedProgramming
+                  </span>
+                
+              </div>
+
+              
+            </div>
+            <!-- .post-meta -->
+          </div>
+          <!-- .card-body -->
+        </div>
+      </a>
+    </article>
+  
+    <article class="card-wrapper card">
       <a href="/posts/%E5%87%BD%E6%95%B0%E8%B0%83%E7%94%A8%E6%B1%87%E7%BC%96%E8%AF%95%E8%AF%BB/" class="post-preview row g-0 flex-md-row-reverse">
         
 
@@ -934,7 +990,7 @@
 
         <div class="col-md-12">
           <div class="card-body d-flex flex-column">
-            <h1 class="card-title my-2 mt-md-0">死机定位-内存不足死在vmalloc</h1>
+            <h1 class="card-title my-2 mt-md-0">死机定位：内存不足死在vmalloc</h1>
 
             <div class="card-text content mt-0 mb-3">
               <p>定位过程  死机调用栈如下，推栈结果与 bt 结果大差不差。由一个终端程序一路调用到 vmalloc，最后死在其内部。注意到函数 out_of_memory，这表明可能是系统内存快耗尽了。  [0]kdb&gt; bt Stack traceback for pid 693 0xffff880362416740      693        1  1    0   R  0xffff880...</p>
@@ -1015,62 +1071,6 @@
   
 >
   2025/05/24
-</time>
-
-
-                <!-- categories -->
-                
-                  <i class="far fa-folder-open fa-fw me-1"></i>
-                  <span class="categories">
-                    
-                      Tech,
-                      C
-                  </span>
-                
-              </div>
-
-              
-            </div>
-            <!-- .post-meta -->
-          </div>
-          <!-- .card-body -->
-        </div>
-      </a>
-    </article>
-  
-    <article class="card-wrapper card">
-      <a href="/posts/gdb%E6%97%A0-g%E8%B0%83%E8%AF%95%E5%AE%9E%E6%88%98%E8%AE%B0%E5%BD%95/" class="post-preview row g-0 flex-md-row-reverse">
-        
-
-        
-
-        <div class="col-md-12">
-          <div class="card-body d-flex flex-column">
-            <h1 class="card-title my-2 mt-md-0">gdb无-g调试实战记录</h1>
-
-            <div class="card-text content mt-0 mb-3">
-              <p>问题背景  设备外发日志的内容错乱，甚至产生 core 文件。版本是正常编译的发行版本，没有附带 -g 加入的调试信息。  我懒得加调试信息也不想加 -g 重新编译，二者在本人的开发环境中都十分麻烦。这种无 -g 调试的场景其实还蛮常见的，这次定位比较顺利，故记录之。  定位过程  从现象上看是日志内容错位了，但也不能排除是踩内存，出界内容被直接解析也能出现类似的现象。通过看代码，我高度怀疑...</p>
-            </div>
-
-            <div class="post-meta flex-grow-1 d-flex align-items-end">
-              <div class="me-auto">
-                <!-- posted date -->
-                <i class="far fa-calendar fa-fw me-1"></i>
-                <!--
-  Date format snippet
-  See: ${JS_ROOT}/modules/components/locale-datetime.js
--->
-
-
-
-
-<time
-  
-  data-ts="1745503200"
-  data-df="YYYY/MM/DD"
-  
->
-  2025/04/24
 </time>
 
 
@@ -1203,7 +1203,14 @@
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/">简析HTTPS</a>
+          <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/">死机定位：内存不足死在vmalloc</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/C-Cpp%E4%B8%AD%E7%9A%84const%E5%85%B3%E9%94%AE%E5%AD%97/">C/Cpp中的const关键字</a>
         </li>
       
         
@@ -1217,21 +1224,14 @@
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/jekyll-chirpy-theme-github%E6%90%AD%E5%BB%BA%E4%B8%AA%E4%BA%BA%E5%8D%9A%E5%AE%A2/">jekyll-chirpy-theme-github搭建个人博客</a>
+          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/">杂谈：进程、线程、信号与资源回收</a>
         </li>
       
         
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/Shell%E5%90%AF%E5%8A%A8%E9%85%8D%E7%BD%AE%E5%8A%A0%E8%BD%BD%E5%88%86%E6%9E%90/">Shell启动配置加载分析</a>
-        </li>
-      
-        
-        
-        
-        <li class="text-truncate lh-lg">
-          <a href="/posts/%E4%BA%94%E9%99%A9%E4%B8%80%E9%87%91%E8%B6%85%E8%AF%A6%E7%BB%86%E6%95%B4%E7%90%86/">五险一金超详细整理</a>
+          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/">简析HTTPS</a>
         </li>
       
     </ul>

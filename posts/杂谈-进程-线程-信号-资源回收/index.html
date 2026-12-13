@@ -1,0 +1,2129 @@
+<!doctype html>
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- `site.alt_lang` can specify a language different from the UI -->
+<html
+  lang="zh-CN">
+  <head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1b1e">
+  <meta
+    name="viewport"
+    content="width=device-width, user-scalable=no initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
+  ><!-- Setup Open Graph image -->
+
+  
+
+  <!-- Begin Jekyll SEO tag v2.9.0 -->
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="杂谈：进程、线程、信号与资源回收" />
+<meta name="author" content="小黑猫" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="description" content="进程 进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。 僵尸进程 进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。 孤儿进程 父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。 进程收到kill信号的处理过程 调用 kill() 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。 T是否真的从睡眠中醒来，取决于它当时的状态： 正在运行 TASK_RUNNING：不涉及唤醒。 可中断睡眠 TASK_INTERRUPTIBLE：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。 不可中断睡眠 TASK_UNINTERRUPTIBLE：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。 之后，T在从内核返回用户态的路径上检查 TIF_SIGPENDING 并处理信号。 信号 SIGKILL 不能被忽略或捕获，T进一步走组退出路径，调用 zap_other_threads() 给线程组内其他线程打上 SIGKILL + SIGNAL_GROUP_EXIT 并通知它们，其它线程在各自调度点跟着退出。 SIGHUP：进程被连带杀死？ 为什么有时候后代进程看上去会被连带杀死？ qterminal -&gt;…" />
+<meta name="twitter:description" property="og:description" content="进程 进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。 僵尸进程 进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。 孤儿进程 父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。 进程收到kill信号的处理过程 调用 kill() 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。 T是否真的从睡眠中醒来，取决于它当时的状态： 正在运行 TASK_RUNNING：不涉及唤醒。 可中断睡眠 TASK_INTERRUPTIBLE：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。 不可中断睡眠 TASK_UNINTERRUPTIBLE：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。 之后，T在从内核返回用户态的路径上检查 TIF_SIGPENDING 并处理信号。 信号 SIGKILL 不能被忽略或捕获，T进一步走组退出路径，调用 zap_other_threads() 给线程组内其他线程打上 SIGKILL + SIGNAL_GROUP_EXIT 并通知它们，其它线程在各自调度点跟着退出。 SIGHUP：进程被连带杀死？ 为什么有时候后代进程看上去会被连带杀死？ qterminal -&gt;…" />
+<link rel="canonical" href="http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" />
+<meta property="og:url" content="http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" />
+<meta property="og:site_name" content="小黑猫的博客" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-12-13T11:18:00+08:00" />
+<meta property="article:modified_time" content="2026-12-13T11:18:00+08:00" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="杂谈：进程、线程、信号与资源回收" />
+<meta name="twitter:site" content="@twitter_username" />
+<meta name="twitter:creator" content="@小黑猫" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"小黑猫","url":"https://github.com/lcatmiao/"},"dateModified":"2026-12-13T11:18:00+08:00","datePublished":"2026-12-13T11:18:00+08:00","description":"进程 进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。 僵尸进程 进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6。4 先退出，3 不 wait，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。 孤儿进程 父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 wait，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。 进程收到kill信号的处理过程 调用 kill() 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。 T是否真的从睡眠中醒来，取决于它当时的状态： 正在运行 TASK_RUNNING：不涉及唤醒。 可中断睡眠 TASK_INTERRUPTIBLE：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。 不可中断睡眠 TASK_UNINTERRUPTIBLE：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。 之后，T在从内核返回用户态的路径上检查 TIF_SIGPENDING 并处理信号。 信号 SIGKILL 不能被忽略或捕获，T进一步走组退出路径，调用 zap_other_threads() 给线程组内其他线程打上 SIGKILL + SIGNAL_GROUP_EXIT 并通知它们，其它线程在各自调度点跟着退出。 SIGHUP：进程被连带杀死？ 为什么有时候后代进程看上去会被连带杀死？ qterminal -&gt;…","headline":"杂谈：进程、线程、信号与资源回收","mainEntityOfPage":{"@type":"WebPage","@id":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"},"url":"http://0.0.0.0:4000/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"}</script>
+<!-- End Jekyll SEO tag -->
+
+
+  <title>杂谈：进程、线程、信号与资源回收 | 小黑猫的博客</title>
+
+  <!--
+  The Favicons for Web, Android, Microsoft, and iOS (iPhone and iPad) Apps
+  Generated by: https://realfavicongenerator.net/
+-->
+
+
+
+<link rel="icon" type="image/png" href="/assets/img/favicons/favicon-96x96.png" sizes="96x96">
+<link rel="icon" type="image/svg+xml" href="/assets/img/favicons/favicon.svg">
+<link rel="shortcut icon" href="/assets/img/favicons/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/favicons/apple-touch-icon.png">
+
+  <link rel="manifest" href="/assets/img/favicons/site.webmanifest">
+
+
+
+  <!-- Resource Hints -->
+  
+    
+      
+        <link rel="preconnect" href="https://fonts.googleapis.com" >
+      
+        <link rel="dns-prefetch" href="https://fonts.googleapis.com" >
+      
+    
+      
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      
+        <link rel="dns-prefetch" href="https://fonts.gstatic.com" >
+      
+    
+      
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" >
+      
+        <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" >
+      
+    
+  
+
+  <!-- Bootstrap -->
+  
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css">
+  
+
+  <!-- Theme style -->
+  <link rel="stylesheet" href="/assets/css/jekyll-theme-chirpy.css">
+
+  <!-- Web Font -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400&family=Source+Sans+Pro:wght@400;600;700;900&display=swap">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7/css/all.min.css">
+
+  <!-- 3rd-party Dependencies -->
+
+  
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tocbot@4/dist/tocbot.min.css">
+  
+
+  
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/loading-attribute-polyfill@2/dist/loading-attribute-polyfill.min.css">
+  
+
+  
+    <!-- Image Popup -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3/dist/css/glightbox.min.css">
+  
+
+  <!-- Scripts -->
+
+  <script src="/assets/js/dist/theme.min.js"></script>
+
+  <!-- JS selector for site. -->
+
+<!-- commons -->
+
+
+
+<!-- layout specified -->
+
+
+  
+
+  
+    <!-- image lazy-loading & popup & clipboard -->
+    
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+  
+    
+
+    
+
+  
+
+
+
+  <script defer src="https://cdn.jsdelivr.net/combine/npm/simple-jekyll-search@1/dest/simple-jekyll-search.min.js,npm/loading-attribute-polyfill@2/dist/loading-attribute-polyfill.umd.min.js,npm/glightbox@3/dist/js/glightbox.min.js,npm/clipboard@2/dist/clipboard.min.js,npm/dayjs@1/dayjs.min.js,npm/dayjs@1/locale/zh.js,npm/dayjs@1/plugin/relativeTime.js,npm/dayjs@1/plugin/localizedFormat.js,npm/tocbot@4/dist/tocbot.min.js"></script>
+
+
+
+
+
+
+
+<script defer src="/assets/js/dist/post.min.js"></script>
+
+
+
+<!-- Pageviews -->
+
+  
+
+  
+
+
+
+  
+
+  <!-- A placeholder to allow defining custom metadata -->
+
+</head>
+
+
+  <body>
+    <!-- The Side Bar -->
+
+<aside aria-label="Sidebar" id="sidebar" class="d-flex flex-column align-items-end">
+  <header class="profile-wrapper">
+    <a href="/" id="avatar" class="rounded-circle"><img src="https://img-host-lcatmiao.oss-cn-hangzhou.aliyuncs.com/202202021358647.png" width="112" height="112" alt="avatar" onerror="this.style.display='none'"></a>
+
+    <a class="site-title d-block" href="/">小黑猫的博客</a>
+    <p class="site-subtitle fst-italic mb-0">喵～</p>
+  </header>
+  <!-- .profile-wrapper -->
+
+  <nav class="flex-column flex-grow-1 w-100 ps-0">
+    <ul class="nav">
+      <!-- home -->
+      <li class="nav-item">
+        <a href="/" class="nav-link">
+          <i class="fa-fw fas fa-home"></i>
+          <span>首页</span>
+        </a>
+      </li>
+      <!-- the real tabs -->
+      
+        <li class="nav-item">
+          <a href="/categories/" class="nav-link">
+            <i class="fa-fw fas fa-stream"></i>
+            
+
+            <span>分类</span>
+          </a>
+        </li>
+        <!-- .nav-item -->
+      
+        <li class="nav-item">
+          <a href="/tags/" class="nav-link">
+            <i class="fa-fw fas fa-tags"></i>
+            
+
+            <span>标签</span>
+          </a>
+        </li>
+        <!-- .nav-item -->
+      
+        <li class="nav-item">
+          <a href="/archives/" class="nav-link">
+            <i class="fa-fw fas fa-archive"></i>
+            
+
+            <span>归档</span>
+          </a>
+        </li>
+        <!-- .nav-item -->
+      
+        <li class="nav-item">
+          <a href="/about/" class="nav-link">
+            <i class="fa-fw fas fa-info-circle"></i>
+            
+
+            <span>关于</span>
+          </a>
+        </li>
+        <!-- .nav-item -->
+      
+    </ul>
+  </nav>
+
+  <div class="sidebar-bottom d-flex flex-wrap align-items-center w-100">
+    <div class="btn-group dropup">
+        <button
+          type="button"
+          class="btn btn-link nav-link"
+          aria-label="Switch Mode"
+          id="mode-toggle"
+          data-bs-toggle="dropdown"
+        ><i class="fa-regular fa-sun" data-theme-mode="light"></i><i class="fa-regular fa-moon" data-theme-mode="dark"></i><i class="fa-solid fa-display" data-theme-mode="system"></i></button>
+        <ul class="dropdown-menu rounded-3 mb-1 p-1">
+          <li>
+            <button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="light"><i class="fa-regular fa-sun" data-theme-mode="light"></i>浅色</button>
+          </li>
+          <li>
+            <button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="dark"><i class="fa-regular fa-moon" data-theme-mode="dark"></i>深色</button>
+          </li>
+          <li>
+            <button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="system"><i class="fa-solid fa-display" data-theme-mode="system"></i>跟随系统</button>
+          </li>
+        </ul>
+      </div>
+
+      
+        <span class="icon-border"></span>
+      
+    
+
+    
+
+      
+        <a
+          href="https://github.com/lcatmiao"
+          aria-label="github"
+          
+
+          
+            target="_blank"
+            
+          
+
+          
+
+          
+            rel="noopener noreferrer"
+          
+        >
+          <i class="fab fa-github"></i>
+        </a>
+      
+    
+
+      
+        <a
+          href="https://twitter.com/twitter_username"
+          aria-label="twitter"
+          
+
+          
+            target="_blank"
+            
+          
+
+          
+
+          
+            rel="noopener noreferrer"
+          
+        >
+          <i class="fa-brands fa-x-twitter"></i>
+        </a>
+      
+    
+
+      
+        <a
+          href="javascript:void(location.href = 'mailto:' + ['example','domain.com'].join('@'))"
+          aria-label="email"
+          
+
+          
+
+          
+
+          
+        >
+          <i class="fas fa-envelope"></i>
+        </a>
+      
+    
+          
+        
+
+      
+        <a
+          href="/feed.xml"
+          aria-label="rss"
+          
+
+          
+
+          
+
+          
+        >
+          <i class="fas fa-rss"></i>
+        </a>
+      
+    
+  </div>
+  <!-- .sidebar-bottom -->
+</aside>
+<!-- #sidebar -->
+
+
+    <div id="main-wrapper" class="d-flex justify-content-center">
+      <div class="container d-flex flex-column px-xxl-5">
+        <!-- The Top Bar -->
+
+<header id="topbar-wrapper" class="flex-shrink-0" aria-label="Top Bar">
+  <div
+    id="topbar"
+    class="d-flex align-items-center justify-content-between px-lg-3 h-100"
+  >
+    <nav id="breadcrumb" aria-label="Breadcrumb">
+      
+
+      
+        
+          
+            <span>
+              <a href="/">首页</a>
+            </span>
+
+          
+        
+          
+        
+          
+            
+              <span>杂谈：进程、线程、信号与资源回收</span>
+            
+
+          
+        
+      
+    </nav>
+    <!-- endof #breadcrumb -->
+
+    <button type="button" id="sidebar-trigger" class="btn btn-link" aria-label="Sidebar">
+      <i class="fas fa-bars fa-fw"></i>
+    </button>
+
+    <div id="topbar-title">
+      文章
+    </div>
+
+    <button type="button" id="search-trigger" class="btn btn-link" aria-label="Search">
+      <i class="fas fa-search fa-fw"></i>
+    </button>
+
+    <search id="search" class="align-items-center ms-3 ms-lg-0">
+      <i class="fas fa-search fa-fw"></i>
+      <input
+        class="form-control"
+        id="search-input"
+        type="search"
+        aria-label="search"
+        autocomplete="off"
+        placeholder="搜索..."
+      >
+    </search>
+    <button type="button" class="btn btn-link text-decoration-none" id="search-cancel">取消</button>
+  </div>
+</header>
+
+
+        <div class="row flex-grow-1">
+          <main aria-label="Main Content" class="col-12 col-lg-11 col-xl-9 px-md-4">
+            
+              <!-- Refactor the HTML structure -->
+
+
+
+<!--
+  In order to allow a wide table to scroll horizontally,
+  we suround the markdown table with `<div class="table-wrapper">` and `</div>`
+-->
+
+
+
+<!--
+  Fixed kramdown code highlight rendering:
+  https://github.com/penibelst/jekyll-compress-html/issues/101
+  https://github.com/penibelst/jekyll-compress-html/issues/71#issuecomment-188144901
+-->
+
+
+
+<!-- Change the icon of checkbox -->
+
+
+
+<!-- Handle images -->
+
+
+
+
+
+<!-- Add header for code snippets -->
+
+
+
+<!-- Create heading anchors -->
+
+
+
+
+
+  
+  
+
+  
+    
+    
+
+    
+      
+        
+        
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+
+    
+  
+
+  
+  
+
+  
+    
+    
+
+    
+      
+        
+        
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+      
+
+      
+      
+
+      
+      
+      
+
+      
+    
+
+    
+  
+
+  
+  
+
+  
+
+  
+  
+
+  
+
+
+
+
+<!-- return -->
+
+
+
+
+
+
+
+
+
+
+<article class="px-1" data-toc="true">
+  <header>
+    <h1 data-toc-skip>杂谈：进程、线程、信号与资源回收</h1>
+    
+
+    <div class="post-meta text-muted">
+      <!-- published date -->
+      <span>
+        发表于
+        <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1797131880"
+  data-df="YYYY/MM/DD"
+  
+    data-bs-toggle="tooltip" data-bs-placement="bottom"
+  
+>
+  2026/12/13
+</time>
+
+      </span>
+
+      <!-- lastmod date -->
+      
+
+      
+
+      <div class="d-flex justify-content-between">
+        <!-- author(s) -->
+        <span>
+          
+
+          作者
+
+          <em>
+            
+              
+                <a href="https://github.com/lcatmiao/">小黑猫</a>
+                
+              
+            
+          </em>
+        </span>
+
+        <div>
+          <!-- pageviews -->
+          
+
+          <!-- read time -->
+          <!-- Calculate the post's reading time, and display the word count in tooltip -->
+
+
+
+<!-- words per minute -->
+
+
+
+
+
+
+
+
+
+
+<!-- return element -->
+<span
+  class="readtime"
+  data-bs-toggle="tooltip"
+  data-bs-placement="bottom"
+  title="2152 字"
+>
+  <em>11 分钟</em>阅读</span>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  
+    <div id="toc-bar" class="d-flex align-items-center justify-content-between invisible">
+      <span class="label text-truncate">杂谈：进程、线程、信号与资源回收</span>
+      <button type="button" class="toc-trigger btn me-1">
+        <i class="fa-solid fa-list-ul fa-fw"></i>
+      </button>
+    </div>
+
+    <button id="toc-solo-trigger" type="button" class="toc-trigger btn btn-outline-secondary btn-sm">
+      <span class="label ps-2 pe-1">文章内容</span>
+      <i class="fa-solid fa-angle-right fa-fw"></i>
+    </button>
+
+    <dialog id="toc-popup" class="p-0">
+      <div class="header d-flex flex-row align-items-center justify-content-between">
+        <div class="label text-truncate py-2 ms-4">杂谈：进程、线程、信号与资源回收</div>
+        <button id="toc-popup-close" type="button" class="btn-close btn-sm mx-3" aria-label="Close"></button>
+      </div>
+      <div id="toc-popup-content" class="px-4 py-3 pb-4"></div>
+    </dialog>
+  
+
+  <div class="content">
+    <h2 id="进程"><span class="me-2">进程</span><a href="#进程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2>
+
+<p>进程有严格的父子关系，<code class="language-plaintext highlighter-rouge">fork()</code> 产生父子进程，整体形成树形结构。父进程可以 <code class="language-plaintext highlighter-rouge">wait()</code> 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 <code class="language-plaintext highlighter-rouge">wait()</code> 父进程。</p>
+
+<h3 id="僵尸进程"><span class="me-2">僵尸进程</span><a href="#僵尸进程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
+
+<p>进程退出后，若父进程没有 <code class="language-plaintext highlighter-rouge">wait()</code>，它会保留 <code class="language-plaintext highlighter-rouge">task_struct</code> 等最小信息，成为僵尸。例：进程树 <code class="language-plaintext highlighter-rouge">1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6</code>。4 先退出，3 不 <code class="language-plaintext highlighter-rouge">wait</code>，则 4 是僵尸，父仍是 3；5 仍视 4 为父，不是孤儿。</p>
+
+<h3 id="孤儿进程"><span class="me-2">孤儿进程</span><a href="#孤儿进程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
+
+<p>父进程先彻底退出，子进程成为孤儿进程，将被PID 1或subreaper收养。接上例：3 随后退出，2 不 <code class="language-plaintext highlighter-rouge">wait</code>，3 变僵尸，父仍是 2；此时 3、4 都是僵尸。2 退出被 1 回收后，3 成为孤儿，被 1 收养；在 1 收养前那一小段，3 既是僵尸又是孤儿；被 1 收养后，3 仍是僵尸，但不再是孤儿。1 回收 3 后，4 成为孤儿，被 1 收养；同样，收养前 4 既是僵尸又是孤儿，收养后仍是僵尸但不再是孤儿。之后 1 回收 4，5 成为孤儿被 1 收养；5 正常跑完变僵尸，1 回收 5；6 同理。</p>
+
+<h3 id="进程收到kill信号的处理过程"><span class="me-2">进程收到kill信号的处理过程</span><a href="#进程收到kill信号的处理过程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
+
+<p>调用 <code class="language-plaintext highlighter-rouge">kill()</code> 的线程S进入内核后，在自己的线程上下文里，把信号放到目标线程组的共享pending集合，再从该线程组里挑一个没有阻塞该信号的线程T，把信号标记到T的私有pending集合，并尝试唤醒T。</p>
+
+<p>T是否真的从睡眠中醒来，取决于它当时的状态：</p>
+
+<ul>
+  <li>
+    <p>正在运行 <code class="language-plaintext highlighter-rouge">TASK_RUNNING</code>：不涉及唤醒。</p>
+  </li>
+  <li>可中断睡眠 <code class="language-plaintext highlighter-rouge">TASK_INTERRUPTIBLE</code>：会被叫醒。之后处理完信号后，原本阻塞的函数可能提前返回，用户态需检查并处理相关错误码。</li>
+  <li>不可中断睡眠 <code class="language-plaintext highlighter-rouge">TASK_UNINTERRUPTIBLE</code>：不会被叫醒。等它等待的事件真正完成或超时后自己醒来。</li>
+</ul>
+
+<p>之后，T在从内核返回用户态的路径上检查 <code class="language-plaintext highlighter-rouge">TIF_SIGPENDING</code> 并处理信号。</p>
+
+<p>信号 <code class="language-plaintext highlighter-rouge">SIGKILL</code> 不能被忽略或捕获，T进一步走组退出路径，调用 <span id="zap-other-threads"><code class="language-plaintext highlighter-rouge">zap_other_threads()</code></span> 给线程组内其他线程打上 <code class="language-plaintext highlighter-rouge">SIGKILL + SIGNAL_GROUP_EXIT</code> 并通知它们，其它线程在各自调度点跟着退出。</p>
+
+<h3 id="sighup进程被连带杀死"><span class="me-2">SIGHUP：进程被连带杀死？</span><a href="#sighup进程被连带杀死" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
+
+<p><u>为什么有时候后代进程看上去会被连带杀死？</u></p>
+
+<p><code class="language-plaintext highlighter-rouge">qterminal -&gt; zsh(10008) -&gt; bash(10275) -&gt; sleep(10902)</code>。<code class="language-plaintext highlighter-rouge">kill -9 10008</code> 后，在zsh的退出路径上会做判断：如果它是会话leader且有控制终端，就向该控制终端的前台进程组发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。正常关闭qterminal时，pty关闭也可能让相关进程收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code>。后台 <code class="language-plaintext highlighter-rouge">bash, sleep</code> 若没有 <code class="language-plaintext highlighter-rouge">nohup/setsid</code>，在收到 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 后就默认终止。
+常见信号处置方式有三种：<code class="language-plaintext highlighter-rouge">SIG_DFL</code>、<code class="language-plaintext highlighter-rouge">SIG_IGN</code>、<code class="language-plaintext highlighter-rouge">handler</code>。<code class="language-plaintext highlighter-rouge">SIGHUP</code> 的默认动作是终止。<code class="language-plaintext highlighter-rouge">nohup</code> 是把 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 的处置方式改成 <code class="language-plaintext highlighter-rouge">SIG_IGN</code>。
+另外，与shell、terminal无关的普通进程正常退出或被信号杀死时，一般不会自动给子进程发 <code class="language-plaintext highlighter-rouge">SIGHUP</code>；只有会话leader+控制终端、pty关闭等特定条件才会触发信号的发送。</p>
+
+<p><code class="language-plaintext highlighter-rouge">kill -9</code> 本身并不连带杀后代进程，也不是因为父进程的死直接导致了后代进程的死，而是因为 <code class="language-plaintext highlighter-rouge">SIGHUP</code> 信号在起作用。</p>
+
+<h3 id="wait退出码与资源回收"><span class="me-2">wait()：退出码与资源回收</span><a href="#wait退出码与资源回收" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
+
+<p>一般地，<code class="language-plaintext highlighter-rouge">wait()</code> 用 <code class="language-plaintext highlighter-rouge">WEXITSTATUS()</code> 拿到的子进程的退出码就是主线程从 <code class="language-plaintext highlighter-rouge">main</code> <code class="language-plaintext highlighter-rouge">return</code> 或主线程 <code class="language-plaintext highlighter-rouge">exit()</code> 时设置的退出码。其他线程 <code class="language-plaintext highlighter-rouge">exit()</code> 时，若主线程还活着，则 <code class="language-plaintext highlighter-rouge">wait()</code> 获取的退出码就是该线程 <code class="language-plaintext highlighter-rouge">exit()</code> 设置的退出码；其他线程 <code class="language-plaintext highlighter-rouge">exit()</code> 时，若主线程已退出，则 <code class="language-plaintext highlighter-rouge">wait()</code> 获取的退出码可能是0。这是因为 <code class="language-plaintext highlighter-rouge">wait()</code> 获取的退出码其实是主线程内核结构中的一个变量 <code class="language-plaintext highlighter-rouge">exit_code</code>，前者的 <code class="language-plaintext highlighter-rouge">exit()</code> 会给主线程的 <code class="language-plaintext highlighter-rouge">exit_code</code> 赋值，后者不赋值。进程还可能被信号杀死，这时候就要用到 <code class="language-plaintext highlighter-rouge">WTERMSIG()</code>，总之，更多的就要查文档了：<a href="https://man7.org/linux/man-pages/man2/waitpid.2.html">wait(2) - Linux manual page</a>。</p>
+
+<p><code class="language-plaintext highlighter-rouge">wait()</code> 将回收进程的所有资源。更精确是：<code class="language-plaintext highlighter-rouge">wait()</code> 回收主线程的 <code class="language-plaintext highlighter-rouge">task_struct</code>，并清理线程组剩余资源；其它线程的 <code class="language-plaintext highlighter-rouge">task_struct</code> 通常在退出时已自动回收。另外，进程被 <code class="language-plaintext highlighter-rouge">kill</code> 杀死后，仍然需要父进程 <code class="language-plaintext highlighter-rouge">wait()</code> 回收。</p>
+
+<h2 id="线程"><span class="me-2">线程</span><a href="#线程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2>
+
+<p><u>线程间没有父子关系，同一个线程组内的线程是对等的</u>，只要拿到 <code class="language-plaintext highlighter-rouge">pthread_t</code> 就能回收该线程，所谓“父子关系”顶多存在于创建逻辑上。比如，在主线程1中创建线程2，<u>在线程2中创建线程3</u>，三个线程都是 <code class="language-plaintext highlighter-rouge">joinable</code> 线程。线程2调用 <code class="language-plaintext highlighter-rouge">pthread_exit()</code> 退出，其内核态资源（如 <code class="language-plaintext highlighter-rouge">task_struct</code>）被回收。线程1和3将照常执行，然后可以<u>在线程3中调用 `pthread_join()` 以回收线程2</u>，其用户态资源被回收。</p>
+
+<p>虽然没有父子关系，但线程有“主线程”的概念，主线程会有些特殊的地方。比如，还是上面的例子，主线程1调用 <code class="language-plaintext highlighter-rouge">pthread_exit()</code> 先退出，其内核态资源（如 <code class="language-plaintext highlighter-rouge">task_struct</code>）将残留。线程2和3将照常执行，然后可以在线程3中调用 <code class="language-plaintext highlighter-rouge">pthread_join()</code> 以回收主线程1，其用户态资源被回收。主线程的内核态资源直到父进程 <code class="language-plaintext highlighter-rouge">wait()</code> 时才会被回收。</p>
+
+<p><br /></p>
+
+<p><strong>&gt; 线程不同退出方式的资源残留情况（DeepSeek）</strong></p>
+
+<div class="table-wrapper"><table>
+  <thead>
+    <tr>
+      <th style="text-align: left">线程类型</th>
+      <th style="text-align: left">退出方式</th>
+      <th style="text-align: left">用户态资源（wait 前）</th>
+      <th style="text-align: left">内核 <code class="language-plaintext highlighter-rouge">task_struct</code>（wait 前）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="text-align: left">主线程 detached</td>
+      <td style="text-align: left">从 <code class="language-plaintext highlighter-rouge">main</code> return / <code class="language-plaintext highlighter-rouge">exit()</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁，用户态资源随 mm 释放</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 detached</td>
+      <td style="text-align: left"><code class="language-plaintext highlighter-rouge">pthread_exit</code> / <code class="language-plaintext highlighter-rouge">pthread_cancel</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：detached 自动释放栈、TLS、pthread 结构</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸等 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 detached</td>
+      <td style="text-align: left">被 <a href="#zap-other-threads"><code class="language-plaintext highlighter-rouge">zap_other_threads</code></a>（其他线程调 <code class="language-plaintext highlighter-rouge">exit()</code>）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 detached</td>
+      <td style="text-align: left">被进程级 kill（致命信号导致线程组退出）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 joinable</td>
+      <td style="text-align: left">从 <code class="language-plaintext highlighter-rouge">main</code> return / <code class="language-plaintext highlighter-rouge">exit()</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 joinable</td>
+      <td style="text-align: left"><code class="language-plaintext highlighter-rouge">pthread_exit</code> / <code class="language-plaintext highlighter-rouge">pthread_cancel</code></td>
+      <td style="text-align: left">被 join：<strong>已释放</strong>；未 join：<strong>残留</strong>（栈、TLS、pthread 结构）</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸等 <code class="language-plaintext highlighter-rouge">wait</code>；join 不回收它</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 joinable</td>
+      <td style="text-align: left">被 <code class="language-plaintext highlighter-rouge">zap_other_threads</code>（其他线程调 <code class="language-plaintext highlighter-rouge">exit()</code>）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">主线程 joinable</td>
+      <td style="text-align: left">被进程级 kill（致命信号导致线程组退出）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>残留</strong>：leader 僵尸，等父进程 <code class="language-plaintext highlighter-rouge">wait</code></td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 detached</td>
+      <td style="text-align: left">return / <code class="language-plaintext highlighter-rouge">pthread_exit</code> / <code class="language-plaintext highlighter-rouge">pthread_cancel</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：自动释放</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 detached</td>
+      <td style="text-align: left"><code class="language-plaintext highlighter-rouge">exit()</code> / 被 <code class="language-plaintext highlighter-rouge">zap_other_threads</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 detached</td>
+      <td style="text-align: left">被进程级 kill（致命信号导致线程组退出）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 joinable</td>
+      <td style="text-align: left">return / <code class="language-plaintext highlighter-rouge">pthread_exit</code> / <code class="language-plaintext highlighter-rouge">pthread_cancel</code></td>
+      <td style="text-align: left">被 join：<strong>已释放</strong>；未 join：<strong>残留</strong>（栈、TLS、pthread 结构）</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 joinable</td>
+      <td style="text-align: left"><code class="language-plaintext highlighter-rouge">exit()</code> / 被 <code class="language-plaintext highlighter-rouge">zap_other_threads</code></td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+    <tr>
+      <td style="text-align: left">其他线程 joinable</td>
+      <td style="text-align: left">被进程级 kill（致命信号导致线程组退出）</td>
+      <td style="text-align: left"><strong>已释放</strong>：进程退出，地址空间销毁</td>
+      <td style="text-align: left"><strong>已释放</strong>：退出时自动回收，无残留</td>
+    </tr>
+  </tbody>
+</table></div>
+
+<p>总结：</p>
+
+<ol>
+  <li>
+    <p>进程退出，整个进程的用户态资源被释放。</p>
+  </li>
+  <li>无论是 <code class="language-plaintext highlighter-rouge">detached</code> 还是 <code class="language-plaintext highlighter-rouge">joinable</code>，主线程退出后，内核资源残留，待 <code class="language-plaintext highlighter-rouge">wait</code> 回收；其它线程退出后，内核资源被回收。</li>
+  <li><code class="language-plaintext highlighter-rouge">detached</code> 线程自动释放用户态资源；<code class="language-plaintext highlighter-rouge">joinable</code> 线程被 <code class="language-plaintext highlighter-rouge">pthread_join()</code> 后释放用户态资源，不被 <code class="language-plaintext highlighter-rouge">pthread_join()</code> 则残留用户态资源。</li>
+</ol>
+
+
+  </div>
+
+  <div class="post-tail-wrapper text-muted">
+    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+      <!-- categories -->
+      
+        <div class="post-meta">
+          <i class="far fa-folder-open fa-fw me-1"></i>
+          
+            <a href="/categories/tech/">Tech</a>,
+            <a href="/categories/advancedprogramming/">AdvancedProgramming</a>
+        </div>
+      
+
+      <!-- "Edit this post" link -->
+      <!-- Link to edit the post to contribute. -->
+
+
+
+
+
+
+
+
+
+    </div>
+
+    <!-- tags -->
+    
+
+    <div
+      class="
+        post-tail-bottom
+        d-flex justify-content-between align-items-center mt-5 pb-2
+      "
+    >
+      <div class="license-wrapper">
+        
+          
+
+          本文由作者按照 
+        <a href="https://creativecommons.org/licenses/by/4.0/">
+          CC BY 4.0
+        </a>
+         进行授权
+        
+      </div>
+
+      <!-- Post sharing snippet -->
+
+<div class="share-wrapper d-flex align-items-center">
+  <span class="share-label text-muted">分享</span>
+  <span class="share-icons">
+    
+    
+    
+
+    
+
+      
+
+      <a href="https://twitter.com/intent/tweet?text=%E6%9D%82%E8%B0%88%EF%BC%9A%E8%BF%9B%E7%A8%8B%E3%80%81%E7%BA%BF%E7%A8%8B%E3%80%81%E4%BF%A1%E5%8F%B7%E4%B8%8E%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6%20-%20%E5%B0%8F%E9%BB%91%E7%8C%AB%E7%9A%84%E5%8D%9A%E5%AE%A2&url=http%3A%2F%2F0.0.0.0%3A4000%2Fposts%2F%25E6%259D%2582%25E8%25B0%2588-%25E8%25BF%259B%25E7%25A8%258B-%25E7%25BA%25BF%25E7%25A8%258B-%25E4%25BF%25A1%25E5%258F%25B7-%25E8%25B5%2584%25E6%25BA%2590%25E5%259B%259E%25E6%2594%25B6%2F" target="_blank" rel="noopener" data-bs-toggle="tooltip" data-bs-placement="top" title="Twitter" aria-label="Twitter">
+        <i class="fa-fw fa-brands fa-square-x-twitter"></i>
+      </a>
+    
+
+      
+
+      <a href="https://www.facebook.com/sharer/sharer.php?title=%E6%9D%82%E8%B0%88%EF%BC%9A%E8%BF%9B%E7%A8%8B%E3%80%81%E7%BA%BF%E7%A8%8B%E3%80%81%E4%BF%A1%E5%8F%B7%E4%B8%8E%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6%20-%20%E5%B0%8F%E9%BB%91%E7%8C%AB%E7%9A%84%E5%8D%9A%E5%AE%A2&u=http%3A%2F%2F0.0.0.0%3A4000%2Fposts%2F%25E6%259D%2582%25E8%25B0%2588-%25E8%25BF%259B%25E7%25A8%258B-%25E7%25BA%25BF%25E7%25A8%258B-%25E4%25BF%25A1%25E5%258F%25B7-%25E8%25B5%2584%25E6%25BA%2590%25E5%259B%259E%25E6%2594%25B6%2F" target="_blank" rel="noopener" data-bs-toggle="tooltip" data-bs-placement="top" title="Facebook" aria-label="Facebook">
+        <i class="fa-fw fab fa-facebook-square"></i>
+      </a>
+    
+
+      
+
+      <a href="https://t.me/share/url?url=http%3A%2F%2F0.0.0.0%3A4000%2Fposts%2F%25E6%259D%2582%25E8%25B0%2588-%25E8%25BF%259B%25E7%25A8%258B-%25E7%25BA%25BF%25E7%25A8%258B-%25E4%25BF%25A1%25E5%258F%25B7-%25E8%25B5%2584%25E6%25BA%2590%25E5%259B%259E%25E6%2594%25B6%2F&text=%E6%9D%82%E8%B0%88%EF%BC%9A%E8%BF%9B%E7%A8%8B%E3%80%81%E7%BA%BF%E7%A8%8B%E3%80%81%E4%BF%A1%E5%8F%B7%E4%B8%8E%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6%20-%20%E5%B0%8F%E9%BB%91%E7%8C%AB%E7%9A%84%E5%8D%9A%E5%AE%A2" target="_blank" rel="noopener" data-bs-toggle="tooltip" data-bs-placement="top" title="Telegram" aria-label="Telegram">
+        <i class="fa-fw fab fa-telegram"></i>
+      </a>
+    
+
+    <button
+      id="copy-link"
+      aria-label="Copy link"
+      class="btn small"
+      data-bs-toggle="tooltip"
+      data-bs-placement="top"
+      title="分享链接"
+      data-title-succeed="链接已复制！"
+    >
+      <i class="fa-fw fas fa-link pe-none fs-6"></i>
+    </button>
+  </span>
+</div>
+
+    </div>
+    <!-- .post-tail-bottom -->
+  </div>
+  <!-- div.post-tail-wrapper -->
+</article>
+
+
+            
+          </main>
+
+          <!-- panel -->
+          <aside aria-label="Panel" id="panel-wrapper" class="col-xl-3 ps-2 text-muted">
+            <div class="access">
+              <!-- Get 5 last posted/updated posts -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <section id="access-lastmod">
+    <h2 class="panel-heading">最近更新</h2>
+    <ul class="content list-unstyled ps-0 pb-1 ms-1 mt-2">
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/">死机定位：内存不足死在vmalloc</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/C-Cpp%E4%B8%AD%E7%9A%84const%E5%85%B3%E9%94%AE%E5%AD%97/">C/Cpp中的const关键字</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/">虚拟地址空间布局</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/">杂谈：进程、线程、信号与资源回收</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/">简析HTTPS</a>
+        </li>
+      
+    </ul>
+  </section>
+  <!-- #access-lastmod -->
+
+
+              <!-- The trending tags list -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+
+
+  <section>
+    <h2 class="panel-heading">热门标签</h2>
+    <div class="d-flex flex-wrap mt-3 mb-1 me-3">
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/gdb/">gdb</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/bash/">bash</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/fork/">fork</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/git/">git</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/kdb/">kdb</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/shell/">shell</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/tls/">tls</a>
+      
+    </div>
+  </section>
+
+
+            </div>
+
+            
+              
+              
+
+
+
+
+
+
+  <div class="toc-border-cover z-3"></div>
+  <section id="toc-wrapper" class="invisible position-sticky ps-0 pe-4 pb-4">
+    <h2 class="panel-heading ps-3 pb-2 mb-0">文章内容</h2>
+    <nav id="toc"></nav>
+  </section>
+
+
+            
+          </aside>
+        </div>
+
+        <div class="row">
+          <!-- tail -->
+          <div id="tail-wrapper" class="col-12 col-lg-11 col-xl-9 px-md-4">
+            
+              
+              <!-- Recommend the other 3 posts according to the tags and categories of the current post. -->
+
+<!-- The total size of related posts -->
+
+
+<!-- An random integer that bigger than 0 -->
+
+
+<!-- Equals to TAG_SCORE / {max_categories_hierarchy} -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+    
+
+
+
+
+
+
+
+
+
+
+  <aside id="related-posts" aria-labelledby="related-label">
+    <h3 class="mb-4" id="related-label">相关文章</h3>
+    <nav class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4">
+      
+        <article class="col">
+          <a href="/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/" class="post-preview card h-100">
+            <div class="card-body">
+              <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1791549300"
+  data-df="YYYY/MM/DD"
+  
+>
+  2026/10/09
+</time>
+
+              <h4 class="pt-0 my-2">虚拟地址空间布局</h4>
+              <div class="text-muted">
+                <p>一直对内存布局只有模糊印象，虽然平时也够用，但疑惑的时候也是真的疑惑。这回直接学习整理了一波，虽说依旧不敢说“懂了”，但也够详细了。  经过近百轮追问和打磨（97次AI对话），无数次查阅对比参考资料，本文遂成。  图  原创图  图片为原创手绘图，非AI生图。  图片主要是依据AI对话整理绘制而成，此外，还参考了如下文档：  30.2. Memory Management — The Lin...</p>
+              </div>
+            </div>
+          </a>
+        </article>
+      
+        <article class="col">
+          <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/" class="post-preview card h-100">
+            <div class="card-body">
+              <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1748781000"
+  data-df="YYYY/MM/DD"
+  
+>
+  2025/06/01
+</time>
+
+              <h4 class="pt-0 my-2">死机定位：内存不足死在vmalloc</h4>
+              <div class="text-muted">
+                <p>定位过程  死机调用栈如下，推栈结果与 bt 结果大差不差。由一个终端程序一路调用到 vmalloc，最后死在其内部。注意到函数 out_of_memory，这表明可能是系统内存快耗尽了。  [0]kdb&gt; bt Stack traceback for pid 693 0xffff880362416740      693        1  1    0   R  0xffff880...</p>
+              </div>
+            </div>
+          </a>
+        </article>
+      
+        <article class="col">
+          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/" class="post-preview card h-100">
+            <div class="card-body">
+              <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1744714200"
+  data-df="YYYY/MM/DD"
+  
+>
+  2025/04/15
+</time>
+
+              <h4 class="pt-0 my-2">简析HTTPS</h4>
+              <div class="text-muted">
+                <p>写在前面  阅读《图解HTTP》，大致理解了 SSL/TLS 的握手过程和思想原理。然而作为入门书，它没有介绍基于 DH 算法的 TLS 握手过程，也没有介绍证书链相关的知识😡。我 Google 了不少资料，着重啃了几篇文章，结合抓包分析，本想“差不多得了”，却没料到入了大坑，疑问不减反增。  一筹莫展之际，AI 技术大火，救我狗命。受此鼓舞，借助 AI 解惑，又打起精神啃读了多个 RFC ...</p>
+              </div>
+            </div>
+          </a>
+        </article>
+      
+    </nav>
+  </aside>
+  <!-- #related-posts -->
+
+
+            
+              
+              <!-- Navigation buttons at the bottom of the post. -->
+
+<nav class="post-navigation d-flex justify-content-between" aria-label="Post Navigation">
+  
+  
+
+  
+    <a
+      href="/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/"
+      class="btn btn-outline-primary"
+      aria-label="上一篇"
+    >
+      <p>虚拟地址空间布局</p>
+    </a>
+  
+
+  
+    <div class="btn btn-outline-primary disabled" aria-label="下一篇">
+      <p>-</p>
+    </div>
+  
+</nav>
+
+            
+
+            <!-- The Footer -->
+
+<footer
+  aria-label="Site Info"
+  class="
+    d-flex flex-column justify-content-center text-muted
+    flex-lg-row justify-content-lg-between align-items-lg-center pb-lg-3
+  "
+>
+  <p>©
+    <time>2026</time>
+
+    
+      <a href="https://github.com/lcatmiao">小黑猫</a>.
+    
+
+    
+      <span
+        data-bs-toggle="tooltip"
+        data-bs-placement="top"
+        title="除非另有说明，本网站上的博客文章均由作者按照知识共享署名 4.0 国际 (CC BY 4.0) 许可协议进行授权。"
+      >保留部分权利。</span>
+    
+  </p>
+
+  <p>本站采用 <a href="https://jekyllrb.com" target="_blank" rel="noopener">Jekyll</a> 主题 <a
+        data-bs-toggle="tooltip"
+        data-bs-placement="top"
+        title="v7.6.0"
+        href="https://github.com/cotes2020/jekyll-theme-chirpy"
+        target="_blank"
+        rel="noopener"
+      >Chirpy</a>
+  </p>
+</footer>
+
+          </div>
+        </div>
+
+        <!-- The Search results -->
+
+<div id="search-result-wrapper" class="d-flex justify-content-center d-none">
+  <div class="col-11 content">
+    <div id="search-hints">
+      <!-- The trending tags list -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+    
+  
+    
+    
+    
+    
+      
+        
+        
+
+
+
+  <section>
+    <h2 class="panel-heading">热门标签</h2>
+    <div class="d-flex flex-wrap mt-3 mb-1 me-3">
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/gdb/">gdb</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/bash/">bash</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/fork/">fork</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/git/">git</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/kdb/">kdb</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/shell/">shell</a>
+      
+        
+        <a class="post-tag btn btn-outline-primary" href="/tags/tls/">tls</a>
+      
+    </div>
+  </section>
+
+
+    </div>
+    <div id="search-results" class="d-flex flex-wrap justify-content-center text-muted mt-3"></div>
+  </div>
+</div>
+
+      </div>
+
+      <aside aria-label="Scroll to Top">
+        <button id="back-to-top" type="button" class="btn btn-lg btn-box-shadow">
+          <i class="fas fa-angle-up"></i>
+        </button>
+      </aside>
+    </div>
+
+    <div id="mask" class="d-none position-fixed w-100 h-100 z-1"></div>
+
+    
+      <aside
+  id="notification"
+  class="toast w-auto rounded-5 text-nowrap"
+  role="alert"
+  aria-live="assertive"
+  aria-atomic="true"
+  data-bs-animation="true"
+  data-bs-autohide="false"
+>
+  <div class="d-flex align-items-center">
+    <div class="toast-body ps-3">发现新内容</div>
+    <button
+      type="button"
+      class="btn btn-primary btn-sm rounded-2 py-0"
+      aria-label="Update"
+    >更新</button>
+    <button
+      type="button"
+      class="btn-close mx-3 ms-2"
+      data-bs-dismiss="toast"
+      aria-label="Close"
+    ></button>
+  </div>
+</aside>
+
+    
+
+    <!-- Embedded scripts -->
+
+    
+      
+      <!-- The comments switcher -->
+
+
+    
+
+    <!--
+  Jekyll Simple Search loader
+  See: <https://github.com/christian-fei/Simple-Jekyll-Search>
+-->
+
+
+
+
+
+<script>
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    SimpleJekyllSearch({
+      searchInput: document.getElementById('search-input'),
+      resultsContainer: document.getElementById('search-results'),
+      json: '/assets/js/data/search.json',
+      searchResultTemplate: '  <article class="px-1 px-sm-2 px-lg-4 px-xl-0">    <header>      <h2><a href="{url}">{title}</a></h2>      <div class="post-meta d-flex flex-column flex-sm-row text-muted mt-1 mb-1">        {categories}        {tags}      </div>    </header>    <p>{content}</p>  </article>',
+      noResultsText: '<p class="mt-5">搜索结果为空</p>',
+      templateMiddleware: function(prop, value, template) {
+        if (prop === 'categories') {
+          if (value === '') {
+            return `${value}`;
+          } else {
+            return `<div class="me-sm-4"><i class="far fa-folder fa-fw"></i>${value}</div>`;
+          }
+        }
+
+        if (prop === 'tags') {
+          if (value === '') {
+            return `${value}`;
+          } else {
+            return `<div><i class="fa fa-tag fa-fw"></i>${value}</div>`;
+          }
+        }
+      }
+    });
+  });
+</script>
+
+  </body>
+</html>
+

@@ -37,13 +37,13 @@
 <meta property="og:site_name" content="小黑猫的博客" />
 <meta property="og:type" content="article" />
 <meta property="article:published_time" content="2026-10-09T20:35:00+08:00" />
-<meta property="article:modified_time" content="2026-10-09T20:51:39+08:00" />
+<meta property="article:modified_time" content="2026-12-13T11:43:08+08:00" />
 <meta name="twitter:card" content="summary" />
 <meta name="twitter:title" content="虚拟地址空间布局" />
 <meta name="twitter:site" content="@twitter_username" />
 <meta name="twitter:creator" content="@小黑猫" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"小黑猫","url":"https://github.com/lcatmiao/"},"dateModified":"2026-10-09T20:51:39+08:00","datePublished":"2026-10-09T20:35:00+08:00","description":"一直对内存布局只有模糊印象，虽然平时也够用，但疑惑的时候也是真的疑惑。这回直接学习整理了一波，虽说依旧不敢说“懂了”，但也够详细了。 经过近百轮追问和打磨（97次AI对话），无数次查阅对比参考资料，本文遂成。 图 原创图 图片为原创手绘图，非AI生图。 图片主要是依据AI对话整理绘制而成，此外，还参考了如下文档： 30.2. Memory Management — The Linux Kernel documentation（官方文档） Kernel Address Space - Linux Kernel Internals 图片只求形成大致布局，省略了诸多细节，譬如空洞。 虚拟地址空间大观： x86-32进程虚拟地址空间： x86-64进程虚拟地址空间： 第三方图 来源：Reading/linux/Linux内核虚拟地址空间.md at master · Uyouii/Reading · GitHub x86-32进程虚拟地址空间： x86-64进程虚拟地址空间： 内核空间 1&gt; 关于“页”的概念： 页：虚拟内存和物理内存都按固定大小切块。虚拟内存那边的块叫虚拟页，物理内存那边的块叫物理页。“页框”一词通常专指物理页。 页缓存：存储文件数据的物理页框集合。 匿名页：存储非文件数据的物理页框。 页表：记录虚拟页-&gt;物理页框映射关系的数据结构。 2&gt; 内核调度器调度的基本单位是 task_struct，它分为两类：内核线程和用户线程。内核线程是内核直接创建、只在内核态运行且没有用户空间的调度实体；用户线程是用户程序请求内核创建、可在用户态和内核态运行且拥有用户空间的调度实体。“内核线程”与“内核态用户线程”是两回事，前者是内核线程，后者仍是用户线程。 3&gt; 内存分配机制： 页分配器（伙伴系统）：内核最底层的物理页分配器，以页（通常 4KB）为单位管理所有物理内存。 slab分配器：建立在伙伴系统之上，把整页切成固定大小的对象缓存，用于分配内核小对象，减少碎片和开销。 4&gt; 简单介绍几个区： 直接映射区：内核虚拟地址中线性映射物理内存的区域，虚拟地址 = 物理地址 + 固定偏移。32位只映射低端内存，通常最多约896MB；64位有64TB，足够映射全部物理内存。 持久映射区（pkmap区）：32位下用于把高端内存页较长期地映射到内核虚拟地址，因为32位内核无法直接映射全部物理内存。 vmemmap区：存放 struct page 数组，每个物理页对应数组中的一个 struct page 元素，形成虚拟连续的元数据映射，便于从页框号快速找到对应的 struct page。 vmalloc/ioremap区：用于虚拟地址连续但物理地址可以不连续的内存分配，也用于映射设备的物理内存。 5&gt; 页分配器（伙伴系统）管理所有物理内存，图中将其画在直接映射区是指该区域有虚拟地址映射到由其分配的物理内存，并列举了一些例子，并非指其它区域就不能有虚拟地址映射到由其分配的物理内存。32位中，页分配器（伙伴系统）并不只工作在低端物理内存，若其分配高端物理内存，内核就需要在持久映射区建立映射才能访问。无论是32位还是64位，slab缓存通常只位于直接映射区。 6&gt; 有些内容的位置与环境配置有关： 页缓存：32位既可能在低端内存直接映射区也可能在高端内存（需要 kmap() 等机制建立临时映射），64位全部在直接映射区。 每线程内核栈：32位通常在直接映射区；64位通常启用 CONFIG_VMAP_STACK，在vmalloc区，否则在直接映射区。 DEFINE_PER_CPU()：DEFINE_PER_CPU() 用于定义静态每CPU变量。32位通常采用 pcpu_embed_first_chunk() 方式，在直接映射区；64位通常采用 pcpu_page_first_chunk() 方式，在vmalloc区，若采用 pcpu_embed_first_chunk() 方式，则在直接映射区。 栈区 1&gt; 如下内容存储在栈底（高地址）： 1 2 3 4 5 6 7 8 9 10 11 12…","headline":"虚拟地址空间布局","mainEntityOfPage":{"@type":"WebPage","@id":"http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/"},"url":"http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/"}</script>
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"小黑猫","url":"https://github.com/lcatmiao/"},"dateModified":"2026-12-13T11:43:08+08:00","datePublished":"2026-10-09T20:35:00+08:00","description":"一直对内存布局只有模糊印象，虽然平时也够用，但疑惑的时候也是真的疑惑。这回直接学习整理了一波，虽说依旧不敢说“懂了”，但也够详细了。 经过近百轮追问和打磨（97次AI对话），无数次查阅对比参考资料，本文遂成。 图 原创图 图片为原创手绘图，非AI生图。 图片主要是依据AI对话整理绘制而成，此外，还参考了如下文档： 30.2. Memory Management — The Linux Kernel documentation（官方文档） Kernel Address Space - Linux Kernel Internals 图片只求形成大致布局，省略了诸多细节，譬如空洞。 虚拟地址空间大观： x86-32进程虚拟地址空间： x86-64进程虚拟地址空间： 第三方图 来源：Reading/linux/Linux内核虚拟地址空间.md at master · Uyouii/Reading · GitHub x86-32进程虚拟地址空间： x86-64进程虚拟地址空间： 内核空间 1&gt; 关于“页”的概念： 页：虚拟内存和物理内存都按固定大小切块。虚拟内存那边的块叫虚拟页，物理内存那边的块叫物理页。“页框”一词通常专指物理页。 页缓存：存储文件数据的物理页框集合。 匿名页：存储非文件数据的物理页框。 页表：记录虚拟页-&gt;物理页框映射关系的数据结构。 2&gt; 内核调度器调度的基本单位是 task_struct，它分为两类：内核线程和用户线程。内核线程是内核直接创建、只在内核态运行且没有用户空间的调度实体；用户线程是用户程序请求内核创建、可在用户态和内核态运行且拥有用户空间的调度实体。“内核线程”与“内核态用户线程”是两回事，前者是内核线程，后者仍是用户线程。 3&gt; 内存分配机制： 页分配器（伙伴系统）：内核最底层的物理页分配器，以页（通常 4KB）为单位管理所有物理内存。 slab分配器：建立在伙伴系统之上，把整页切成固定大小的对象缓存，用于分配内核小对象，减少碎片和开销。 4&gt; 简单介绍几个区： 直接映射区：内核虚拟地址中线性映射物理内存的区域，虚拟地址 = 物理地址 + 固定偏移。32位只映射低端内存，通常最多约896MB；64位有64TB，足够映射全部物理内存。 持久映射区（pkmap区）：32位下用于把高端内存页较长期地映射到内核虚拟地址，因为32位内核无法直接映射全部物理内存。 vmemmap区：存放 struct page 数组，每个物理页对应数组中的一个 struct page 元素，形成虚拟连续的元数据映射，便于从页框号快速找到对应的 struct page。 vmalloc/ioremap区：用于虚拟地址连续但物理地址可以不连续的内存分配，也用于映射设备的物理内存。 5&gt; 页分配器（伙伴系统）管理所有物理内存，图中将其画在直接映射区是指该区域有虚拟地址映射到由其分配的物理内存，并列举了一些例子，并非指其它区域就不能有虚拟地址映射到由其分配的物理内存。32位中，页分配器（伙伴系统）并不只工作在低端物理内存，若其分配高端物理内存，内核就需要在持久映射区建立映射才能访问。无论是32位还是64位，slab缓存通常只位于直接映射区。 6&gt; 有些内容的位置与环境配置有关： 页缓存：32位既可能在低端内存直接映射区也可能在高端内存（需要 kmap() 等机制建立临时映射），64位全部在直接映射区。 每线程内核栈：32位通常在直接映射区；64位通常启用 CONFIG_VMAP_STACK，在vmalloc区，否则在直接映射区。 DEFINE_PER_CPU()：DEFINE_PER_CPU() 用于定义静态每CPU变量。32位通常采用 pcpu_embed_first_chunk() 方式，在直接映射区；64位通常采用 pcpu_page_first_chunk() 方式，在vmalloc区，若采用 pcpu_embed_first_chunk() 方式，则在直接映射区。 栈区 1&gt; 如下内容存储在栈底（高地址）： 1 2 3 4 5 6 7 8 9 10 11 12…","headline":"虚拟地址空间布局","mainEntityOfPage":{"@type":"WebPage","@id":"http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/"},"url":"http://0.0.0.0:4000/posts/%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E5%B8%83%E5%B1%80/"}</script>
 <!-- End Jekyll SEO tag -->
 
 
@@ -1085,17 +1085,6 @@
 
       
     
-      
-
-      
-      
-
-      
-      
-      
-
-      
-    
 
     
   
@@ -1168,13 +1157,13 @@
 
 <time
   
-  data-ts="1791550299"
+  data-ts="1797133388"
   data-df="YYYY/MM/DD"
   
     data-bs-toggle="tooltip" data-bs-placement="bottom"
   
 >
-  2026/10/09
+  2026/12/13
 </time>
 
         </span>
@@ -1224,9 +1213,9 @@
   class="readtime"
   data-bs-toggle="tooltip"
   data-bs-placement="bottom"
-  title="6852 字"
+  title="6672 字"
 >
-  <em>38 分钟</em>阅读</span>
+  <em>37 分钟</em>阅读</span>
 
         </div>
       </div>
@@ -2255,14 +2244,6 @@ RIP = syscall 下一条指令              ret_from_fork
 <span class="p">}</span>
 </pre></td></tr></tbody></table></code></div></div>
 
-<h3 id="孤儿进程与僵尸进程"><span class="me-2">孤儿进程与僵尸进程</span><a href="#孤儿进程与僵尸进程" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3>
-
-<p>父进程先退出时，子进程成为<strong>孤儿进程</strong>，由PID 1（systemd）收养并继续运行，终止时由systemd循环 <code class="language-plaintext highlighter-rouge">wait</code> 回收，不会产生僵尸。</p>
-
-<p>子进程先退出而父进程未 <code class="language-plaintext highlighter-rouge">wait</code> 时，子进程成为<strong>僵尸进程</strong>，用户空间资源已释放，但内核仍保留 <code class="language-plaintext highlighter-rouge">task_struct</code>、退出状态和PID，等待父进程回收；若父进程一直不 <code class="language-plaintext highlighter-rouge">wait</code> 且还在不断创建新的子进程，僵尸会累积并可能耗尽PID。</p>
-
-<p>父进程退出时，内核会将其全部子进程（含僵尸）改挂到PID 1（systemd）名下，由systemd兜底回收。</p>
-
 <h2 id="其它"><span class="me-2">其它</span><a href="#其它" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2>
 
 <p><strong>1&gt;</strong> <strong>没有“内核进程”这个说法。</strong>进程=用户进程，私有自己的用户空间，共享内核空间。</p>
@@ -2410,7 +2391,14 @@ RIP = syscall 下一条指令              ret_from_fork
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/">简析HTTPS</a>
+          <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/">死机定位：内存不足死在vmalloc</a>
+        </li>
+      
+        
+        
+        
+        <li class="text-truncate lh-lg">
+          <a href="/posts/C-Cpp%E4%B8%AD%E7%9A%84const%E5%85%B3%E9%94%AE%E5%AD%97/">C/Cpp中的const关键字</a>
         </li>
       
         
@@ -2424,21 +2412,14 @@ RIP = syscall 下一条指令              ret_from_fork
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/jekyll-chirpy-theme-github%E6%90%AD%E5%BB%BA%E4%B8%AA%E4%BA%BA%E5%8D%9A%E5%AE%A2/">jekyll-chirpy-theme-github搭建个人博客</a>
+          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/">杂谈：进程、线程、信号与资源回收</a>
         </li>
       
         
         
         
         <li class="text-truncate lh-lg">
-          <a href="/posts/Shell%E5%90%AF%E5%8A%A8%E9%85%8D%E7%BD%AE%E5%8A%A0%E8%BD%BD%E5%88%86%E6%9E%90/">Shell启动配置加载分析</a>
-        </li>
-      
-        
-        
-        
-        <li class="text-truncate lh-lg">
-          <a href="/posts/%E4%BA%94%E9%99%A9%E4%B8%80%E9%87%91%E8%B6%85%E8%AF%A6%E7%BB%86%E6%95%B4%E7%90%86/">五险一金超详细整理</a>
+          <a href="/posts/%E7%AE%80%E6%9E%90HTTPS/">简析HTTPS</a>
         </li>
       
     </ul>
@@ -2950,6 +2931,18 @@ RIP = syscall 下一条指令              ret_from_fork
 
   
     
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
 
 
 
@@ -2963,6 +2956,34 @@ RIP = syscall 下一条指令              ret_from_fork
   <aside id="related-posts" aria-labelledby="related-label">
     <h3 class="mb-4" id="related-label">相关文章</h3>
     <nav class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4">
+      
+        <article class="col">
+          <a href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/" class="post-preview card h-100">
+            <div class="card-body">
+              <!--
+  Date format snippet
+  See: ${JS_ROOT}/modules/components/locale-datetime.js
+-->
+
+
+
+
+<time
+  
+  data-ts="1797131880"
+  data-df="YYYY/MM/DD"
+  
+>
+  2026/12/13
+</time>
+
+              <h4 class="pt-0 my-2">杂谈：进程、线程、信号与资源回收</h4>
+              <div class="text-muted">
+                <p>进程  进程有严格的父子关系，fork() 产生父子进程，整体形成树形结构。父进程可以 wait() 回收自己的直接子进程，但不能回收孙子等后代进程；子进程更不能 wait() 父进程。  僵尸进程  进程退出后，若父进程没有 wait()，它会保留 task_struct 等最小信息，成为僵尸。例：进程树 1(PID 1) -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -...</p>
+              </div>
+            </div>
+          </a>
+        </article>
       
         <article class="col">
           <a href="/posts/%E6%AD%BB%E6%9C%BA%E5%AE%9A%E4%BD%8D-%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3%E6%AD%BB%E5%9C%A8vmalloc/" class="post-preview card h-100">
@@ -2984,7 +3005,7 @@ RIP = syscall 下一条指令              ret_from_fork
   2025/06/01
 </time>
 
-              <h4 class="pt-0 my-2">死机定位-内存不足死在vmalloc</h4>
+              <h4 class="pt-0 my-2">死机定位：内存不足死在vmalloc</h4>
               <div class="text-muted">
                 <p>定位过程  死机调用栈如下，推栈结果与 bt 结果大差不差。由一个终端程序一路调用到 vmalloc，最后死在其内部。注意到函数 out_of_memory，这表明可能是系统内存快耗尽了。  [0]kdb&gt; bt Stack traceback for pid 693 0xffff880362416740      693        1  1    0   R  0xffff880...</p>
               </div>
@@ -3020,34 +3041,6 @@ RIP = syscall 下一条指令              ret_from_fork
           </a>
         </article>
       
-        <article class="col">
-          <a href="/posts/%E7%9C%9F%E5%80%BC%E4%B8%8E%E5%86%85%E5%AD%98%E7%9A%84%E7%9B%B8%E4%BA%92%E8%BD%AC%E6%8D%A2/" class="post-preview card h-100">
-            <div class="card-body">
-              <!--
-  Date format snippet
-  See: ${JS_ROOT}/modules/components/locale-datetime.js
--->
-
-
-
-
-<time
-  
-  data-ts="1711792680"
-  data-df="YYYY/MM/DD"
-  
->
-  2024/03/30
-</time>
-
-              <h4 class="pt-0 my-2">真值与内存的相互转换</h4>
-              <div class="text-muted">
-                <p>概念定义    &gt; 真值  实际意义上的值，比如代码里直接书写的值。  &gt; 内存值  这个词是笔者自己造的，用于特指存储在内存中的值。笔者对这个概念还有如下规定或结论：     内存值都是无符号的。   习惯称“n进制内存值”为“内存n进制”，比如称“二进制内存值”为“内存二进制”。   内存值与其对应的无符号真值是相等的。   &gt; 内存值分布  这个词是笔者自己造的，用于...</p>
-              </div>
-            </div>
-          </a>
-        </article>
-      
     </nav>
   </aside>
   <!-- #related-posts -->
@@ -3072,9 +3065,13 @@ RIP = syscall 下一条指令              ret_from_fork
   
 
   
-    <div class="btn btn-outline-primary disabled" aria-label="下一篇">
-      <p>-</p>
-    </div>
+    <a
+      href="/posts/%E6%9D%82%E8%B0%88-%E8%BF%9B%E7%A8%8B-%E7%BA%BF%E7%A8%8B-%E4%BF%A1%E5%8F%B7-%E8%B5%84%E6%BA%90%E5%9B%9E%E6%94%B6/"
+      class="btn btn-outline-primary"
+      aria-label="下一篇"
+    >
+      <p>杂谈：进程、线程、信号与资源回收</p>
+    </a>
   
 </nav>
 
